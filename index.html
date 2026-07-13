@@ -282,6 +282,30 @@ const S = {
 };
 let selectedBid = null, selectedDay = null;
 
+/* ---- persistence (real browser; sandboxed viewers degrade gracefully) ---- */
+const store = (()=>{ try{ const k="__t"; localStorage.setItem(k,"1"); localStorage.removeItem(k); return localStorage; }catch(e){ return null; } })();
+const SKEY = "restore_proto_state_v1";
+function save(){
+  if(!store) return;
+  try{ store.setItem(SKEY, JSON.stringify({assets:S.assets, orders:S.orders})); }
+  catch(e){
+    try{
+      const slim = {assets:S.assets.map(a=>({...a, photo:undefined})), orders:S.orders.map(o=>({...o, photos:undefined}))};
+      store.setItem(SKEY, JSON.stringify(slim));
+    }catch(e2){}
+  }
+}
+(function loadSaved(){
+  if(!store) return;
+  try{
+    const raw = store.getItem(SKEY); if(!raw) return;
+    const d = JSON.parse(raw);
+    if(Array.isArray(d.assets) && d.assets.length) S.assets = d.assets;
+    if(Array.isArray(d.orders) && d.orders.length) S.orders = d.orders;
+  }catch(e){}
+})();
+function resetDemo(){ if(store) store.removeItem(SKEY); location.reload(); }
+
 /* ---- helpers ---- */
 const $ = id => document.getElementById(id);
 const fmt = n => "$" + Math.round(n).toLocaleString();
@@ -332,14 +356,14 @@ function renderHome(){
       <div class="eyebrow" style="margin-bottom:2px">Closet</div>
       ${S.assets.map(a=>`
         <div class="asset-row">
-          <div class="thumb">${SNEAKER_SVG(a.closed?'#e0a458':'#a3937d')}</div>
+          ${a.photo?`<div class="thumb" style="background-image:url('${a.photo}');background-size:cover;background-position:center"></div>`:`<div class="thumb">${SNEAKER_SVG(a.closed?'#e0a458':'#a3937d')}</div>`}
           <div class="asset-meta"><b>${a.model}</b><span>${a.colorway} · sz ${a.size}</span></div>
           <div class="asset-val"><b>${fmt(a.valueNow)}</b>
             <span class="pill ${a.closed?'ok':'sig'}">${a.status}</span></div>
         </div>`).join("")}
     </div>
     <button class="btn primary" onclick="startIntake()">Restore a pair</button>
-    <div class="footnote">Phase 1 pilot · Chicago · pickup & delivery included<br>Working prototype — all data is simulated</div>`;
+    <div class="footnote">Phase 1 pilot · Chicago · pickup & delivery included<br>Working prototype — all data is simulated${store?' · saved on this device':''}<br><span class="linkish" onclick="resetDemo()">Reset demo data</span></div>`;
 }
 
 /* ============ 1. INTAKE ============ */
@@ -587,13 +611,16 @@ function confirmOrder(){
     id, asset:`${S.draft.model} — ${S.draft.colorway||"—"}`,
     provider:b.name, services:[...S.draft.services].map(x=>SERVICES.find(s=>s.id===x).name),
     total:b.price, statusIdx:0, demo:true, hood:n.hood, day:n.day, days:b.days,
-    score:S.draft.score, valueBefore:currentValue(), valueAfter:afterValue()
+    score:S.draft.score, valueBefore:currentValue(), valueAfter:afterValue(),
+    photos:S.draft.photoData ? {...S.draft.photoData} : null
   };
   S.orders.unshift(order);
   S.assets.unshift({id:Date.now(), brand:S.draft.brand, model:S.draft.model, size:S.draft.size,
     colorway:S.draft.colorway||"—", score:S.draft.score,
     valueBefore:Math.round(currentValue()), valueNow:Math.round(currentValue()),
-    status:"In restoration", closed:false, orderId:id});
+    status:"In restoration", closed:false, orderId:id,
+    photo:S.draft.photoData ? S.draft.photoData[0] : null});
+  save();
   renderOrder(order); go("order");
   toast("Order " + id + " confirmed ✓");
 }
@@ -602,6 +629,7 @@ function renderOrder(o){
     ${topbar("Order " + o.id, "orders", 0)}
     <h1>${o.asset}</h1>
     <p class="sub">${o.services.join(" + ")} · ${o.provider}<br>${o.hood?`Pickup: ${o.day} evening · ${o.hood} run`:""}</p>
+    ${o.photos?`<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px">${Object.keys(o.photos).sort().map(k=>`<img src="${o.photos[k]}" style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:1px solid var(--line);flex-shrink:0" alt="${ANGLES[k]||''}">`).join("")}</div>`:""}
     <div class="card">
       <div class="tl">
         ${STATUSES.map((s,i)=>`
@@ -630,6 +658,7 @@ function advanceOrder(id){
   } else {
     toast(STATUSES[o.statusIdx].label);
   }
+  save();
   renderOrder(o);
 }
 
@@ -641,7 +670,7 @@ function renderOrders(){
     <div class="card">
       ${S.orders.map(o=>`
         <div class="asset-row" onclick='renderOrder(S.orders.find(x=>x.id==="${o.id}"));go("order")'>
-          <div class="thumb">${SNEAKER_SVG(o.statusIdx>=5?'#e0a458':'#a3937d')}</div>
+          ${o.photos&&o.photos[0]?`<div class="thumb" style="background-image:url('${o.photos[0]}');background-size:cover;background-position:center"></div>`:`<div class="thumb">${SNEAKER_SVG(o.statusIdx>=5?'#e0a458':'#a3937d')}</div>`}
           <div class="asset-meta"><b>${o.asset}</b><span>${o.id} · ${o.provider}</span></div>
           <div class="asset-val"><b>${fmt(o.total)}</b>
             <span class="pill ${o.statusIdx>=5?'ok':'sig'}">${STATUSES[o.statusIdx].key.replace("_"," ")}</span></div>
