@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>re•store — prototype</title>
+<style>
+  :root{
+    --bg:#171310; --bg2:#1d1712; --surface:#241d16; --surface2:#2c241b; --line:#3a3025;
+    --text:#f3ece1; --muted:#a3937d; --faint:#6f6250;
+    --sig:#e0a458; --sig-deep:#a06a2c; --sig-soft:rgba(224,164,88,.14);
+    --ok:#8fbf9a; --warn:#d9925b; --bad:#c96f5f;
+    --blue:#5b8fc4;
+    --r-lg:20px; --r-md:14px; --r-sm:10px;
+    --font:'Avenir Next','Futura','Century Gothic','Trebuchet MS',-apple-system,'Segoe UI',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{background:#0d0b08;font-family:var(--font);color:var(--text);display:flex;align-items:center;justify-content:center;min-height:100vh}
+  /* desktop backdrop + phone frame */
+  #frame{width:100%;max-width:430px;height:100vh;max-height:100vh;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden}
+  @media(min-width:520px){
+    body{background:radial-gradient(1200px 800px at 50% 20%, #1a1510 0%, #0b0906 70%)}
+    #frame{height:88vh;max-height:900px;border-radius:38px;border:1px solid #35291c;box-shadow:0 40px 120px rgba(0,0,0,.6), inset 0 0 0 1px rgba(224,164,88,.05)}
+  }
+  #screens{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative}
+  #screens::-webkit-scrollbar{display:none}
+  .screen{display:none;animation:fadeUp .35s cubic-bezier(.2,.7,.3,1);padding:22px 20px 110px}
+  .screen.active{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+  /* wordmark */
+  .wordmark{font-size:21px;letter-spacing:.04em;font-weight:600;color:var(--text)}
+  .wordmark .dot{color:var(--sig);font-weight:700;padding:0 1px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .topbar .back{background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:12px;width:38px;height:38px;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .topbar .title{font-size:15px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .step-dots{display:flex;gap:5px}
+  .step-dots i{width:6px;height:6px;border-radius:50%;background:var(--line);display:block;transition:all .3s}
+  .step-dots i.on{background:var(--sig);width:16px;border-radius:3px}
+
+  h1{font-size:26px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-bottom:6px}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.5;margin-bottom:20px}
+  .eyebrow{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--sig);font-weight:700;margin-bottom:8px}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px;margin-bottom:14px}
+  .card.flat{background:var(--bg2)}
+  .btn{display:block;width:100%;padding:16px;border-radius:16px;border:none;font-family:var(--font);font-size:16px;font-weight:600;cursor:pointer;transition:transform .15s, box-shadow .15s;letter-spacing:.01em}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:linear-gradient(160deg,var(--sig),#c88a3e);color:#241a0d;box-shadow:0 6px 24px rgba(224,164,88,.25)}
+  .btn.primary:disabled{background:var(--surface2);color:var(--faint);box-shadow:none;cursor:not-allowed}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn.small{width:auto;padding:10px 16px;font-size:13.5px;border-radius:12px;display:inline-block}
+
+  label{display:block;font-size:12.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-weight:600;margin:14px 0 7px}
+  input,select{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-md);color:var(--text);font-family:var(--font);font-size:15.5px;padding:13px 14px;outline:none;transition:border .2s}
+  input:focus,select:focus{border-color:var(--sig-deep)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .chip{padding:9px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:99px;font-size:13.5px;color:var(--muted);cursor:pointer;transition:all .2s}
+  .chip.on,.chip:hover{border-color:var(--sig);color:var(--sig);background:var(--sig-soft)}
+  .chip.disabled{opacity:.4;cursor:default;pointer-events:none}
+
+  /* bottom nav */
+  #nav{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(180deg,rgba(23,19,16,0) 0%,var(--bg) 26%);padding:26px 22px 20px;display:flex;justify-content:space-around;align-items:center;z-index:20}
+  .navbtn{background:none;border:none;color:var(--faint);font-family:var(--font);font-size:11px;font-weight:600;letter-spacing:.06em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .navbtn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .navbtn.on{color:var(--sig)}
+  .navbtn.cta{background:linear-gradient(160deg,var(--sig),#c88a3e);color:#241a0d;width:56px;height:56px;border-radius:50%;justify-content:center;margin-top:-22px;box-shadow:0 8px 26px rgba(224,164,88,.35);font-size:26px;font-weight:400}
+
+  /* home */
+  .hero-value{font-size:40px;font-weight:600;letter-spacing:-.02em;margin:2px 0}
+  .delta{color:var(--ok);font-size:14px;font-weight:600}
+  .impact-row{display:flex;gap:10px;margin-bottom:14px}
+  .impact-cell{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:13px 12px;text-align:center}
+  .impact-cell b{display:block;font-size:19px;font-weight:600;color:var(--sig)}
+  .impact-cell span{font-size:10.5px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;line-height:1.3;display:block;margin-top:3px}
+  .asset-row{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .asset-row:last-child{border-bottom:none}
+  .thumb{width:56px;height:56px;border-radius:14px;background:linear-gradient(150deg,var(--surface2),var(--bg2));display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--line)}
+  .thumb svg{width:40px;height:40px}
+  .asset-meta{flex:1;min-width:0}
+  .asset-meta b{font-size:15px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asset-meta span{font-size:12.5px;color:var(--muted)}
+  .asset-val{text-align:right}
+  .asset-val b{font-size:15px;font-weight:600;display:block}
+  .asset-val span{font-size:11.5px;font-weight:600}
+  .pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.05em}
+  .pill.ok{background:rgba(143,191,154,.15);color:var(--ok)}
+  .pill.sig{background:var(--sig-soft);color:var(--sig)}
+  .pill.mut{background:var(--surface2);color:var(--muted)}
+
+  /* photo capture */
+  .photo-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:16px 0}
+  .ptile{aspect-ratio:1;border-radius:var(--r-md);border:1.5px dashed var(--line);background:var(--bg2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden}
+  .ptile span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .ptile svg{width:34px;height:34px;opacity:.5}
+  .ptile.captured{border:1.5px solid var(--sig-deep);background:linear-gradient(150deg,#33281a,#241d16)}
+  .ptile.haspic{background-size:cover;background-position:center;border-style:solid}
+  .ptile.haspic svg{display:none}
+  .ptile.haspic span{position:absolute;bottom:5px;left:0;right:0;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);z-index:2}
+  .ptile.haspic::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55));z-index:1}
+  .ptile .check{z-index:3}
+  .ptile.captured svg{opacity:1}
+  .ptile.captured span{color:var(--sig)}
+  .ptile .check{position:absolute;top:6px;right:6px;width:18px;height:18px;background:var(--sig);border-radius:50%;color:#241a0d;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .ptile.flash::after{content:'';position:absolute;inset:0;background:#fff;animation:flash .35s ease-out}
+  @keyframes flash{from{opacity:.85}to{opacity:0}}
+  .capture-count{text-align:center;color:var(--muted);font-size:13px;margin-bottom:14px}
+  .capture-count b{color:var(--sig)}
+
+  /* scoring */
+  .scan-stage{height:190px;border-radius:var(--r-lg);background:linear-gradient(150deg,var(--surface2),var(--bg2));border:1px solid var(--line);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+  .scan-stage svg{width:150px;height:150px}
+  .scanline{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--sig),transparent);box-shadow:0 0 18px 3px rgba(224,164,88,.5);animation:scan 1.6s ease-in-out infinite}
+  @keyframes scan{0%,100%{top:12%}50%{top:86%}}
+  .big-score{font-size:64px;font-weight:600;letter-spacing:-.03em;line-height:1;text-align:center}
+  .big-score small{font-size:20px;color:var(--faint);font-weight:500}
+  .grade{text-align:center;margin:6px 0 18px}
+  .subscore{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .subscore span{width:110px;font-size:13px;color:var(--muted)}
+  .bar{flex:1;height:6px;background:var(--bg2);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sig-deep),var(--sig));border-radius:3px;width:0;transition:width 1s cubic-bezier(.2,.7,.3,1)}
+  .subscore b{width:30px;text-align:right;font-size:13px;font-weight:600}
+
+  /* valuation */
+  .val-compare{display:flex;align-items:center;gap:10px;margin:18px 0}
+  .val-box{flex:1;text-align:center;padding:16px 8px;border-radius:var(--r-md);background:var(--bg2);border:1px solid var(--line)}
+  .val-box.hi{background:linear-gradient(160deg,#33281a,#241d16);border-color:var(--sig-deep)}
+  .val-box span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:600;display:block;margin-bottom:5px}
+  .val-box b{font-size:23px;font-weight:600}
+  .val-box.hi b{color:var(--sig)}
+  .arrow{color:var(--sig);font-size:20px}
+  .roi-line{display:flex;justify-content:space-between;font-size:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .roi-line:last-child{border:none}
+  .roi-line b.pos{color:var(--ok)}
+
+  /* services */
+  .svc{display:flex;align-items:flex-start;gap:13px;padding:15px;border:1.5px solid var(--line);border-radius:var(--r-md);margin-bottom:11px;cursor:pointer;transition:all .2s;background:var(--bg2)}
+  .svc.on{border-color:var(--sig);background:var(--sig-soft)}
+  .svc .cb{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--faint);flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;color:transparent;font-size:13px;font-weight:800;transition:all .2s}
+  .svc.on .cb{background:var(--sig);border-color:var(--sig);color:#241a0d}
+  .svc-body{flex:1}
+  .svc-body b{font-size:15px;font-weight:600}
+  .svc-body p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+  .svc-price{font-size:15px;font-weight:600;flex-shrink:0}
+  .rec-badge{font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--sig);background:var(--sig-soft);padding:3px 8px;border-radius:99px;margin-left:7px;vertical-align:2px}
+  .total-bar{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px;font-size:15px}
+  .total-bar b{font-size:20px}
+
+  /* bids */
+  .broadcast-anim{text-align:center;padding:40px 0}
+  .radar{width:90px;height:90px;margin:0 auto 20px;border-radius:50%;border:1.5px solid var(--sig-deep);position:relative;display:flex;align-items:center;justify-content:center}
+  .radar::before,.radar::after{content:'';position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--sig);animation:ping 1.8s ease-out infinite}
+  .radar::after{animation-delay:.9s}
+  @keyframes ping{from{transform:scale(1);opacity:.7}to{transform:scale(2);opacity:0}}
+  .radar b{color:var(--sig);font-size:22px}
+  .bid{border:1.5px solid var(--line);border-radius:var(--r-lg);padding:16px;margin-bottom:12px;background:var(--surface);cursor:pointer;transition:all .2s;animation:fadeUp .5s cubic-bezier(.2,.7,.3,1) both}
+  .bid.on{border-color:var(--sig);box-shadow:0 0 0 1px var(--sig)}
+  .bid-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+  .bid-top b{font-size:15.5px;font-weight:600}
+  .bid-top .price{font-size:19px;font-weight:600;color:var(--text)}
+  .bid-stats{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-bottom:10px;flex-wrap:wrap}
+  .bid-stats i{font-style:normal}
+  .bid-stats i b{color:var(--text);font-weight:600}
+  .match{display:flex;align-items:center;gap:9px}
+  .match .bar{height:5px}
+  .match em{font-style:normal;font-size:12px;font-weight:700;color:var(--sig);width:74px;text-align:right}
+  .best-tag{font-size:10px;font-weight:800;letter-spacing:.08em;background:linear-gradient(160deg,var(--sig),#c88a3e);color:#241a0d;padding:3px 9px;border-radius:99px;margin-left:8px;vertical-align:2px}
+  .rank-why{font-size:12px;color:var(--faint);margin:4px 2px 16px;line-height:1.5}
+
+  /* schedule */
+  .day-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:8px 0 4px}
+  .day{padding:13px;border:1.5px solid var(--line);border-radius:var(--r-md);background:var(--bg2);cursor:pointer;transition:all .2s}
+  .day.on{border-color:var(--sig);background:var(--sig-soft)}
+  .day b{display:block;font-size:14px;font-weight:600}
+  .day span{font-size:11.5px;color:var(--muted)}
+  .day.on span{color:var(--sig)}
+
+  /* timeline */
+  .tl{margin:6px 0 0}
+  .tl-step{display:flex;gap:14px;position:relative;padding-bottom:24px}
+  .tl-step:last-child{padding-bottom:4px}
+  .tl-step::before{content:'';position:absolute;left:9px;top:22px;bottom:0;width:2px;background:var(--line)}
+  .tl-step:last-child::before{display:none}
+  .tl-dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:var(--bg);flex-shrink:0;z-index:1;display:flex;align-items:center;justify-content:center;font-size:10px;color:#241a0d;font-weight:800}
+  .tl-step.done .tl-dot{background:var(--sig);border-color:var(--sig)}
+  .tl-step.done::before{background:var(--sig-deep)}
+  .tl-step.now .tl-dot{border-color:var(--sig);box-shadow:0 0 0 4px var(--sig-soft)}
+  .tl-body b{font-size:14px;font-weight:600;display:block}
+  .tl-body span{font-size:12px;color:var(--muted)}
+  .tl-step.future .tl-body b{color:var(--faint)}
+
+  /* provider view */
+  .prov-banner{background:linear-gradient(160deg,#1d2b26,#17201c);border:1px solid #2d4a3e;border-radius:var(--r-lg);padding:14px 16px;margin-bottom:16px;font-size:12.5px;color:#8fbf9a;line-height:1.5}
+  .payout-line{display:flex;justify-content:space-between;font-size:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .payout-line:last-child{border:none;font-weight:600}
+
+  .toast{position:absolute;top:18px;left:50%;transform:translateX(-50%) translateY(-90px);opacity:0;visibility:hidden;background:var(--surface2);border:1px solid var(--sig-deep);color:var(--text);padding:12px 20px;border-radius:14px;font-size:13.5px;font-weight:600;z-index:60;transition:transform .4s cubic-bezier(.2,.7,.3,1),opacity .3s,visibility .3s;box-shadow:0 12px 40px rgba(0,0,0,.5);white-space:nowrap}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible}
+  .footnote{font-size:11px;color:var(--faint);text-align:center;margin-top:18px;line-height:1.6}
+  .linkish{color:var(--sig);cursor:pointer;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div id="frame">
+  <input type="file" id="cam" accept="image/*" capture="environment" style="display:none">
+  <div id="toast" class="toast"></div>
+  <div id="screens"></div>
+  <div id="nav">
+    <button class="navbtn" data-nav="home" onclick="go('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>Home</button>
+    <button class="navbtn" data-nav="orders" onclick="go('orders')">
+      <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v9"/></svg>Orders</button>
+    <button class="navbtn cta" onclick="startIntake()">+</button>
+    <button class="navbtn" data-nav="impact" onclick="go('impact')">
+      <svg viewBox="0 0 24 24"><path d="M12 21c-5 -3.5 -8 -7 -8 -10.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 8 4.5C20 14 17 17.5 12 21z"/></svg>Impact</button>
+    <button class="navbtn" data-nav="provider" onclick="go('provider')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Provider</button>
+  </div>
+</div>
+
+<script>
+/* ============ Re•Store working prototype — customer loop + provider demo ============ */
+/* Mock data grounded in the Phase-1 Chicago pilot & RES-10 domain model. */
+
+const SNEAKER_SVG = (accent='#a3937d') => `
+<svg viewBox="0 0 100 60" fill="none">
+  <path d="M13 46 C10.5 39 11 30 14 25 C16 21.5 21 19.5 25 21.5 C29.5 23.8 34 24.5 38.5 24 C46 23.2 51 20.5 57 21.5 C65 23 75 30.5 83.5 36.5 C89 40.3 92 43 92 46 Z"
+    stroke="${accent}" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M11 46 L92 46 C94 49 92 53 86 53 L17 53 C12 53 9.5 49.8 11 46 Z" fill="${accent}" opacity=".35"/>
+  <path d="M44 24 L50 30 M50 22.6 L56.5 29 M56.5 22.2 L62.5 28.4" stroke="${accent}" stroke-width="1.6" stroke-linecap="round" opacity=".75"/>
+  <path d="M25 21.5 C28 27 30 35 30 46" stroke="${accent}" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+</svg>`;
+
+const MODELS = {
+  "Jordan 1 Retro High": 210, "Jordan 4 Retro": 260, "Dunk Low": 130,
+  "Yeezy 350 V2": 230, "New Balance 550": 120, "Air Force 1": 100
+};
+const ANGLES = ["Left side","Right side","Top","Outsole","Heel","Toe"];
+const SERVICES = [
+  {id:"deep",  name:"Deep Clean",        price:45,  desc:"Full ultrasonic clean — uppers, midsole, outsole, laces & insoles.", uplift:.45},
+  {id:"rest",  name:"Full Restoration",  price:120, desc:"Deoxidize, repaint, re-glue, reshape. Back to near-original condition.", uplift:1.0},
+  {id:"sole",  name:"Sole Swap",         price:90,  desc:"Donor or reproduction sole replacement for cracked / separated soles.", uplift:.7},
+  {id:"lace",  name:"Lace & Detail Kit", price:25,  desc:"Fresh laces, deep-detail eyestays and tongue, protectant coat.", uplift:.15},
+  {id:"auth",  name:"Authentication",    price:20,  desc:"CheckCheck verification — a certificate that travels with the pair.", uplift:.2, addon:true},
+];
+const PROVIDERS = [
+  {name:"Wicker Park Kicks Lab",   rating:4.9, dist:2.1, days:3, mult:1.10},
+  {name:"South Loop Sole Studio",  rating:4.8, dist:4.6, days:2, mult:1.00},
+  {name:"Pilsen Restoration Co.",  rating:4.6, dist:5.8, days:4, mult:0.86},
+  {name:"Logan Square LaceWorks",  rating:4.4, dist:3.2, days:5, mult:0.78},
+  {name:"Hyde Park Heritage Soles",rating:4.7, dist:8.9, days:3, mult:0.92},
+];
+const NEIGHBORHOODS = [
+  {day:"Monday",    hood:"Logan Square"},
+  {day:"Tuesday",   hood:"Wicker Park"},
+  {day:"Wednesday", hood:"West Loop"},
+  {day:"Thursday",  hood:"Hyde Park"},
+  {day:"Friday",    hood:"Bronzeville"},
+];
+const STATUSES = [
+  {key:"CONFIRMED",   label:"Order confirmed",   sub:"Provider assigned & pickup booked"},
+  {key:"IN_TRANSIT",  label:"Picked up",         sub:"On the way to your provider"},
+  {key:"IN_SERVICE",  label:"In the studio",     sub:"Restoration work in progress"},
+  {key:"COMPLETED",   label:"Work completed",    sub:"After photos & quality check done"},
+  {key:"DELIVERED",   label:"Back on your feet", sub:"Delivered — enjoy them"},
+  {key:"CLOSED",      label:"Closed",            sub:"Value & impact updated in your portfolio"},
+];
+
+/* ---- state ---- */
+const S = {
+  assets: [
+    {id:1, brand:"Nike", model:"Jordan 4 Retro", size:"10.5", colorway:"Military Black",
+     score:88, valueBefore:175, valueNow:260, status:"Restored", closed:true}
+  ],
+  orders: [
+    {id:"RS-2026-0114", asset:"Jordan 4 Retro — Military Black", provider:"South Loop Sole Studio",
+     services:["Full Restoration"], total:118, statusIdx:5, demo:false}
+  ],
+  draft: null,
+  bidTimer: null,
+};
+let selectedBid = null, selectedDay = null;
+
+/* ---- helpers ---- */
+const $ = id => document.getElementById(id);
+const fmt = n => "$" + Math.round(n).toLocaleString();
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2400); }
+function hashScore(str){ let h=0; for(const c of str) h=(h*31+c.charCodeAt(0))>>>0; return 42 + (h % 34); } // 42–75: worn but restorable
+
+function go(name){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  const el = $("scr-"+name); if(el) el.classList.add("active");
+  $("screens").scrollTop = 0;
+  document.querySelectorAll(".navbtn[data-nav]").forEach(b=>b.classList.toggle("on", b.dataset.nav===name));
+  const renders = {home:renderHome, orders:renderOrders, impact:renderImpact, provider:renderProvider};
+  if(renders[name]) renders[name]();
+}
+
+/* ---- screen shells ---- */
+const SCREENS = ["home","intake","photos","scoring","valuation","services","bids","schedule","confirm","order","orders","impact","provider"];
+$("screens").innerHTML = SCREENS.map(n=>`<div class="screen" id="scr-${n}"></div>`).join("");
+
+function stepper(n){ return `<div class="step-dots">${[1,2,3,4,5,6].map(i=>`<i class="${i<=n?'on':''}"></i>`).join("")}</div>`; }
+function topbar(title, backTo, step){
+  return `<div class="topbar">
+    <button class="back" onclick="go('${backTo}')">←</button>
+    <div class="title">${title}</div>
+    ${step ? stepper(step) : '<div style="width:38px"></div>'}
+  </div>`;
+}
+
+/* ============ HOME — Portfolio ============ */
+function renderHome(){
+  const total = S.assets.reduce((a,x)=>a+x.valueNow,0);
+  const recovered = S.assets.reduce((a,x)=>a+Math.max(0,x.valueNow-x.valueBefore),0);
+  $("scr-home").innerHTML = `
+    <div class="topbar">
+      <div class="wordmark">re<span class="dot">•</span>store</div>
+      <div class="thumb" style="width:38px;height:38px;border-radius:12px;font-size:14px;color:var(--sig);font-weight:700">D</div>
+    </div>
+    <div class="eyebrow">Your portfolio</div>
+    <div class="hero-value">${fmt(total)}</div>
+    <div class="delta">▲ ${fmt(recovered)} value recovered with re•store</div>
+    <div style="height:20px"></div>
+    <div class="impact-row">
+      <div class="impact-cell"><b>${S.assets.filter(a=>a.closed).length}</b><span>pairs restored</span></div>
+      <div class="impact-cell"><b>${(S.assets.filter(a=>a.closed).length*1.4).toFixed(1)} lb</b><span>waste diverted</span></div>
+      <div class="impact-cell"><b>${Math.round(recovered/ Math.max(1,S.assets.reduce((a,x)=>a+x.valueBefore,0))*100)}%</b><span>value retained +</span></div>
+    </div>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:2px">Closet</div>
+      ${S.assets.map(a=>`
+        <div class="asset-row">
+          <div class="thumb">${SNEAKER_SVG(a.closed?'#e0a458':'#a3937d')}</div>
+          <div class="asset-meta"><b>${a.model}</b><span>${a.colorway} · sz ${a.size}</span></div>
+          <div class="asset-val"><b>${fmt(a.valueNow)}</b>
+            <span class="pill ${a.closed?'ok':'sig'}">${a.status}</span></div>
+        </div>`).join("")}
+    </div>
+    <button class="btn primary" onclick="startIntake()">Restore a pair</button>
+    <div class="footnote">Phase 1 pilot · Chicago · pickup & delivery included<br>Working prototype — all data is simulated</div>`;
+}
+
+/* ============ 1. INTAKE ============ */
+function startIntake(){
+  S.draft = {brand:"Nike", model:"", size:"10.5", colorway:"", photos:new Set(), services:new Set()};
+  selectedBid=null; selectedDay=null;
+  renderIntake(); go("intake");
+}
+function renderIntake(){
+  $("scr-intake").innerHTML = `
+    ${topbar("New restoration","home",1)}
+    <h1>Tell us about the pair</h1>
+    <p class="sub">A few details so we can pull market comps and the right services.</p>
+    <label>Category</label>
+    <div class="chips">
+      <div class="chip on">Sneakers</div>
+      <div class="chip disabled">Apparel — soon</div>
+      <div class="chip disabled">Accessories — soon</div>
+    </div>
+    <label>Quick pick</label>
+    <div class="chips">${Object.keys(MODELS).map(m=>`<div class="chip ${S.draft.model===m?'on':''}" onclick="pickModel('${m}')">${m}</div>`).join("")}</div>
+    <label>Model</label>
+    <input id="in-model" placeholder="e.g. Jordan 1 Retro High" value="${S.draft.model}" oninput="S.draft.model=this.value; validIntake()">
+    <label>Colorway</label>
+    <input id="in-color" placeholder="e.g. Chicago Lost & Found" value="${S.draft.colorway}" oninput="S.draft.colorway=this.value">
+    <label>Size (US)</label>
+    <input id="in-size" value="${S.draft.size}" oninput="S.draft.size=this.value">
+    <div style="height:20px"></div>
+    <button id="intake-next" class="btn primary" ${S.draft.model?'':'disabled'} onclick="renderPhotos();go('photos')">Continue to photos</button>`;
+}
+function pickModel(m){ S.draft.model=m; if(!S.draft.colorway) S.draft.colorway = {"Jordan 1 Retro High":"Chicago","Jordan 4 Retro":"Bred","Dunk Low":"Panda","Yeezy 350 V2":"Zebra","New Balance 550":"White Green","Air Force 1":"Triple White"}[m]||""; renderIntake(); }
+function validIntake(){ $("intake-next").disabled = !S.draft.model.trim(); }
+
+/* ============ 2. PHOTOS — guided 6-angle capture ============ */
+function renderPhotos(){
+  const n = S.draft.photos.size;
+  $("scr-photos").innerHTML = `
+    ${topbar("Capture","intake",2)}
+    <h1>Six angles, guided</h1>
+    <p class="sub">Tap each tile to capture. Full coverage powers the AI condition score — top, sides, outsole, heel, toe.</p>
+    <div class="capture-count"><b>${n} of 6</b> captured</div>
+    <div class="photo-grid">
+      ${ANGLES.map((a,i)=>{
+        const pic = S.draft.photoData && S.draft.photoData[i];
+        return `
+        <div class="ptile ${S.draft.photos.has(i)?'captured':''} ${pic?'haspic':''}" ${pic?`style="background-image:url('${pic}')"`:''} onclick="capture(${i},this)">
+          ${S.draft.photos.has(i)?'<div class="check">✓</div>':''}
+          ${SNEAKER_SVG(S.draft.photos.has(i)?'#e0a458':'#6f6250')}
+          <span>${a}</span>
+        </div>`;}).join("")}
+    </div>
+    <button class="btn primary" ${n===6?'':'disabled'} onclick="startScoring()">Score my pair</button>
+    <div class="footnote">Tap a tile — retake any angle by tapping it again.<br><span class="linkish" onclick="captureAll()">Demo: fill all six without the camera →</span></div>`;
+}
+let camIdx = null;
+function capture(i,el){
+  camIdx = i;
+  const cam = $("cam");
+  cam.value = "";
+  cam.click();
+}
+$("cam").addEventListener("change", function(){
+  const f = this.files && this.files[0];
+  if(!f || camIdx===null) return;
+  const img = new Image();
+  const url = URL.createObjectURL(f);
+  img.onload = () => {
+    // downscale to keep memory sane on phones
+    const max = 900, sc = Math.min(1, max/Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    if(!S.draft.photoData) S.draft.photoData = {};
+    S.draft.photoData[camIdx] = c.toDataURL("image/jpeg", .82);
+    S.draft.photos.add(camIdx);
+    URL.revokeObjectURL(url);
+    camIdx = null;
+    renderPhotos();
+  };
+  img.src = url;
+});
+function captureAll(){ ANGLES.forEach((_,i)=>S.draft.photos.add(i)); renderPhotos(); }
+
+/* ============ 3. SCORING — the craft reveal ============ */
+function startScoring(){
+  const score = hashScore(S.draft.model + S.draft.colorway);
+  S.draft.score = score;
+  $("scr-scoring").innerHTML = `
+    ${topbar("Condition","photos",3)}
+    <h1>Reading the wear</h1>
+    <p class="sub">Analyzing all six angles — uppers, midsole oxidation, outsole wear, lace condition.</p>
+    <div class="scan-stage" ${S.draft.photoData&&S.draft.photoData[0]!==undefined?`style="background-image:url('${S.draft.photoData[0]}');background-size:cover;background-position:center"`:''}><div class="scanline"></div>${S.draft.photoData&&S.draft.photoData[0]!==undefined?'':SNEAKER_SVG('#e0a458')}</div>
+    <div id="score-reveal" style="opacity:0;transition:opacity .6s">
+      <div class="big-score"><span id="score-num">0</span><small> /100</small></div>
+      <div class="grade"><span class="pill sig" id="score-grade"></span></div>
+      <div class="card flat">
+        ${[["Uppers",8],["Outsole wear",-6],["Midsole yellowing",-12],["Laces & hardware",-4]].map(([k],i)=>`
+          <div class="subscore"><span>${k}</span><div class="bar"><i id="sub-${i}"></i></div><b id="subv-${i}">–</b></div>`).join("")}
+      </div>
+      <button class="btn primary" onclick="renderValuation();go('valuation')">See what it's worth</button>
+    </div>`;
+  go("scoring");
+  const subs = [Math.min(95,score+14), score+3, Math.max(20,score-16), score+8].map(x=>Math.max(15,Math.min(96,x)));
+  setTimeout(()=>{
+    $("score-reveal").style.opacity = 1;
+    const el=$("score-num"); let cur=0;
+    const iv=setInterval(()=>{ cur+=Math.ceil((score-cur)/9); el.textContent=cur; if(cur>=score){el.textContent=score;clearInterval(iv);} },40);
+    $("score-grade").textContent = score>=85?"Excellent":score>=70?"Very good":score>=55?"Good — worth restoring":"Worn — big upside";
+    subs.forEach((v,i)=>{ setTimeout(()=>{ $("sub-"+i).style.width=v+"%"; $("subv-"+i).textContent=v; }, 250+i*180); });
+  }, 1900);
+}
+
+/* ============ 4. VALUATION — financially smart ============ */
+function currentValue(){ const base = MODELS[S.draft.model] || 150; return base * (0.35 + S.draft.score/160); }
+function afterValue(){ const base = MODELS[S.draft.model] || 150; return Math.min(base*0.92, currentValue() + selectedUplift()*base*0.28); }
+function selectedUplift(){ return [...S.draft.services].reduce((a,id)=>a+SERVICES.find(s=>s.id===id).uplift, 0) || 0; }
+function baselineAfter(){ const base = MODELS[S.draft.model]||150; return Math.min(base*0.92, currentValue()+base*0.28); }
+function renderValuation(){
+  const cur = currentValue(), after = baselineAfter(), up = after-cur;
+  $("scr-valuation").innerHTML = `
+    ${topbar("Valuation","scoring",4)}
+    <h1>The smart-money view</h1>
+    <p class="sub">Based on recent resale comps for <b>${S.draft.model} — ${S.draft.colorway||"standard"}</b> at condition ${S.draft.score}/100.</p>
+    <div class="val-compare">
+      <div class="val-box"><span>As-is today</span><b>${fmt(cur)}</b></div>
+      <div class="arrow">→</div>
+      <div class="val-box hi"><span>After restoration</span><b>${fmt(after)}</b></div>
+    </div>
+    <div class="card flat">
+      <div class="roi-line"><span>Estimated value uplift</span><b class="pos">+${fmt(up)}</b></div>
+      <div class="roi-line"><span>Typical restoration cost</span><b>$45–120</b></div>
+      <div class="roi-line"><span>Net position</span><b class="pos">You come out ahead</b></div>
+    </div>
+    <p class="sub" style="margin-top:14px">Restore to wear, or restore to sell — either way the pair holds more value than it does sitting in the closet.</p>
+    <button class="btn primary" onclick="renderServices();go('services')">Choose services</button>`;
+}
+
+/* ============ 5. SERVICES ============ */
+function renderServices(){
+  const rec = S.draft.score < 60 ? ["rest"] : ["deep"];
+  if(S.draft.services.size===0) rec.forEach(r=>S.draft.services.add(r));
+  const total = [...S.draft.services].reduce((a,id)=>a+SERVICES.find(s=>s.id===id).price,0);
+  $("scr-services").innerHTML = `
+    ${topbar("Services","valuation",5)}
+    <h1>Build the work order</h1>
+    <p class="sub">Recommended for a ${S.draft.score}/100 pair. Add or remove anything.</p>
+    ${SERVICES.map(s=>`
+      <div class="svc ${S.draft.services.has(s.id)?'on':''}" onclick="toggleSvc('${s.id}')">
+        <div class="cb">✓</div>
+        <div class="svc-body"><b>${s.name}${rec.includes(s.id)?'<span class="rec-badge">RECOMMENDED</span>':''}${s.addon?'<span class="rec-badge" style="color:var(--muted);background:var(--surface2)">ADD-ON</span>':''}</b>
+        <p>${s.desc}</p></div>
+        <div class="svc-price">$${s.price}</div>
+      </div>`).join("")}
+    <div class="card flat">
+      <div class="roi-line"><span>Estimated value after selected work</span><b class="pos">${fmt(afterValue())}</b></div>
+    </div>
+    <div class="total-bar"><span>Total (pickup & delivery incl.)</span><b>${fmt(total)}</b></div>
+    <button class="btn primary" ${S.draft.services.size?'':'disabled'} onclick="startBroadcast()">Find my provider</button>`;
+}
+function toggleSvc(id){ S.draft.services.has(id) ? S.draft.services.delete(id) : S.draft.services.add(id); renderServices(); }
+
+/* ============ 6. BIDS — broadcast + ranked marketplace ============ */
+function computeBids(){
+  const total = [...S.draft.services].reduce((a,id)=>a+SERVICES.find(s=>s.id===id).price,0);
+  const bids = PROVIDERS.map(p=>({...p, price: Math.round(total*p.mult)}));
+  const minP = Math.min(...bids.map(b=>b.price)), maxP = Math.max(...bids.map(b=>b.price));
+  const maxD = Math.max(...bids.map(b=>b.dist)), maxT = Math.max(...bids.map(b=>b.days));
+  const minR = Math.min(...bids.map(b=>b.rating)), maxR = Math.max(...bids.map(b=>b.rating));
+  const minD = Math.min(...bids.map(b=>b.dist)),   minT = Math.min(...bids.map(b=>b.days));
+  bids.forEach(b=>{
+    const priceS = maxP===minP?1:(maxP-b.price)/(maxP-minP);
+    const rateS  = maxR===minR?1:(b.rating-minR)/(maxR-minR);
+    const distS  = 1 - (b.dist-minD)/(maxD-minD);
+    const turnS  = 1 - (b.days-minT)/(maxT-minT);
+    b.raw = 0.35*priceS + 0.30*rateS + 0.20*distS + 0.15*turnS;
+  });
+  const top = Math.max(...bids.map(b=>b.raw));
+  bids.forEach(b=>{ b.score = Math.round(b.raw/top*93); });
+  return bids.sort((a,b)=>b.score-a.score);
+}
+function startBroadcast(){
+  $("scr-bids").innerHTML = `
+    ${topbar("Marketplace","services",6)}
+    <div class="broadcast-anim">
+      <div class="radar"><b>5</b></div>
+      <h1 style="text-align:center">Broadcasting your job</h1>
+      <p class="sub" style="text-align:center">Five vetted Chicago providers are looking at your photos and condition score right now.</p>
+    </div>`;
+  go("bids");
+  clearTimeout(S.bidTimer);
+  S.bidTimer = setTimeout(renderBids, 2200);
+}
+function renderBids(){
+  const bids = computeBids();
+  S.draft.bids = bids;
+  $("scr-bids").innerHTML = `
+    ${topbar("Marketplace","services",6)}
+    <h1>${bids.length} bids in</h1>
+    <p class="sub">Ranked for you — price 35%, rating 30%, distance 20%, turnaround 15%. Best value isn't always the cheapest.</p>
+    ${bids.map((b,i)=>`
+      <div class="bid ${selectedBid===i?'on':''}" style="animation-delay:${i*.12}s" onclick="pickBid(${i})">
+        <div class="bid-top"><b>${b.name}${i===0?'<span class="best-tag">BEST MATCH</span>':''}</b><span class="price">${fmt(b.price)}</span></div>
+        <div class="bid-stats">
+          <i>★ <b>${b.rating}</b></i><i><b>${b.dist}</b> mi</i><i><b>${b.days}-day</b> turnaround</i>
+        </div>
+        <div class="match"><div class="bar"><i style="width:${b.score}%"></i></div><em>${b.score} match</em></div>
+      </div>`).join("")}
+    <div class="rank-why">Providers who miss out get structured feedback on why — so every bid round makes the network sharper.</div>
+    <button class="btn primary" ${selectedBid===null?'disabled':''} onclick="renderSchedule();go('schedule')">Continue with ${selectedBid!==null?bids[selectedBid].name.split(" ")[0]+"…":"a provider"}</button>`;
+}
+function pickBid(i){ selectedBid=i; renderBids(); }
+
+/* ============ 7. SCHEDULE — neighborhood-by-day ============ */
+function renderSchedule(){
+  const b = S.draft.bids[selectedBid];
+  $("scr-schedule").innerHTML = `
+    ${topbar("Pickup","bids",6)}
+    <h1>Book your pickup</h1>
+    <p class="sub">We batch pickups by neighborhood — one run per area, per weekday. Pick yours.</p>
+    <div class="day-grid">
+      ${NEIGHBORHOODS.map((n,i)=>`
+        <div class="day ${selectedDay===i?'on':''}" onclick="pickDay(${i})">
+          <b>${n.hood}</b><span>${n.day}s · 6–9 pm</span>
+        </div>`).join("")}
+    </div>
+    <label>Pickup address</label>
+    <input value="1400 W Example Ave, Chicago" >
+    <div style="height:8px"></div>
+    <div class="card flat" style="margin-top:14px">
+      <div class="roi-line"><span>${b.name}</span><b>${fmt(b.price)}</b></div>
+      <div class="roi-line"><span>Pickup & delivery</span><b class="pos">Included</b></div>
+      <div class="roi-line"><span>Turnaround</span><b>${b.days} days in studio</b></div>
+    </div>
+    <button class="btn primary" ${selectedDay===null?'disabled':''} onclick="confirmOrder()">Confirm order · ${fmt(b.price)}</button>
+    <div class="footnote">Payment held securely — the provider is paid when you confirm the work.</div>`;
+}
+function pickDay(i){ selectedDay=i; renderSchedule(); }
+
+/* ============ 8. CONFIRM → ORDER ============ */
+function confirmOrder(){
+  const b = S.draft.bids[selectedBid];
+  const n = NEIGHBORHOODS[selectedDay];
+  const id = "RS-2026-0" + (115 + S.orders.length);
+  const order = {
+    id, asset:`${S.draft.model} — ${S.draft.colorway||"—"}`,
+    provider:b.name, services:[...S.draft.services].map(x=>SERVICES.find(s=>s.id===x).name),
+    total:b.price, statusIdx:0, demo:true, hood:n.hood, day:n.day, days:b.days,
+    score:S.draft.score, valueBefore:currentValue(), valueAfter:afterValue()
+  };
+  S.orders.unshift(order);
+  S.assets.unshift({id:Date.now(), brand:S.draft.brand, model:S.draft.model, size:S.draft.size,
+    colorway:S.draft.colorway||"—", score:S.draft.score,
+    valueBefore:Math.round(currentValue()), valueNow:Math.round(currentValue()),
+    status:"In restoration", closed:false, orderId:id});
+  renderOrder(order); go("order");
+  toast("Order " + id + " confirmed ✓");
+}
+function renderOrder(o){
+  $("scr-order").innerHTML = `
+    ${topbar("Order " + o.id, "orders", 0)}
+    <h1>${o.asset}</h1>
+    <p class="sub">${o.services.join(" + ")} · ${o.provider}<br>${o.hood?`Pickup: ${o.day} evening · ${o.hood} run`:""}</p>
+    <div class="card">
+      <div class="tl">
+        ${STATUSES.map((s,i)=>`
+          <div class="tl-step ${i<o.statusIdx?'done':i===o.statusIdx?'now':'future'}">
+            <div class="tl-dot">${i<o.statusIdx?'✓':''}</div>
+            <div class="tl-body"><b>${s.label}</b><span>${s.sub}</span></div>
+          </div>`).join("")}
+      </div>
+    </div>
+    <div class="card flat">
+      <div class="roi-line"><span>Order total</span><b>${fmt(o.total)}</b></div>
+      ${o.valueAfter?`<div class="roi-line"><span>Projected value after work</span><b class="pos">${fmt(o.valueAfter)}</b></div>`:""}
+    </div>
+    ${o.statusIdx < STATUSES.length-1
+      ? `<button class="btn ghost" onclick="advanceOrder('${o.id}')">Demo: advance status →</button>`
+      : `<div class="prov-banner">✓ Closed. Value and impact were added to your portfolio.</div>`}
+  `;
+}
+function advanceOrder(id){
+  const o = S.orders.find(x=>x.id===id);
+  o.statusIdx++;
+  if(o.statusIdx === STATUSES.length-1){
+    const a = S.assets.find(a=>a.orderId===id);
+    if(a){ a.valueNow = Math.round(o.valueAfter); a.status="Restored"; a.closed=true; }
+    toast("Restored ✓ +"+fmt(o.valueAfter-o.valueBefore)+" value recovered");
+  } else {
+    toast(STATUSES[o.statusIdx].label);
+  }
+  renderOrder(o);
+}
+
+/* ============ ORDERS LIST ============ */
+function renderOrders(){
+  $("scr-orders").innerHTML = `
+    <div class="topbar"><div class="wordmark">re<span class="dot">•</span>store</div></div>
+    <h1>Orders</h1><p class="sub">Every work order, live status.</p>
+    <div class="card">
+      ${S.orders.map(o=>`
+        <div class="asset-row" onclick='renderOrder(S.orders.find(x=>x.id==="${o.id}"));go("order")'>
+          <div class="thumb">${SNEAKER_SVG(o.statusIdx>=5?'#e0a458':'#a3937d')}</div>
+          <div class="asset-meta"><b>${o.asset}</b><span>${o.id} · ${o.provider}</span></div>
+          <div class="asset-val"><b>${fmt(o.total)}</b>
+            <span class="pill ${o.statusIdx>=5?'ok':'sig'}">${STATUSES[o.statusIdx].key.replace("_"," ")}</span></div>
+        </div>`).join("") || '<p class="sub">No orders yet.</p>'}
+    </div>`;
+}
+
+/* ============ IMPACT ============ */
+function renderImpact(){
+  const done = S.assets.filter(a=>a.closed);
+  const recovered = done.reduce((a,x)=>a+Math.max(0,x.valueNow-x.valueBefore),0);
+  $("scr-impact").innerHTML = `
+    <div class="topbar"><div class="wordmark">re<span class="dot">•</span>store</div></div>
+    <div class="eyebrow">Your impact</div>
+    <h1>Kept in play, out of landfill</h1>
+    <p class="sub">Every restored pair is one that didn't get replaced. Real numbers, computed from your orders.</p>
+    <div class="impact-row">
+      <div class="impact-cell"><b>${done.length}</b><span>pairs restored</span></div>
+      <div class="impact-cell"><b>${(done.length*1.4).toFixed(1)} lb</b><span>waste diverted</span></div>
+      <div class="impact-cell"><b>${(done.length*30).toFixed(0)} lb</b><span>CO₂e avoided vs new</span></div>
+    </div>
+    <div class="card flat">
+      <div class="roi-line"><span>Value recovered</span><b class="pos">+${fmt(recovered)}</b></div>
+      <div class="roi-line"><span>Spent on restoration</span><b>${fmt(S.orders.reduce((a,o)=>a+(o.statusIdx>=5?o.total:0),0))}</b></div>
+      <div class="roi-line"><span>Net stewardship return</span><b class="pos">+${fmt(recovered - S.orders.reduce((a,o)=>a+(o.statusIdx>=5?o.total:0),0))}</b></div>
+    </div>
+    <p class="sub" style="margin-top:14px">Restore • Refurbish • Resale • Refuge — when a pair can't be saved, we route it to donation or materials recycling, never the bin.</p>`;
+}
+
+/* ============ PROVIDER DEMO ============ */
+function renderProvider(){
+  const job = S.orders.find(o=>o.statusIdx<5) || S.orders[0];
+  const total = job ? job.total : 118;
+  $("scr-provider").innerHTML = `
+    <div class="topbar"><div class="wordmark">re<span class="dot">•</span>store</div><span class="pill mut">PROVIDER · DEMO</span></div>
+    <div class="prov-banner">This is the other side of the marketplace — what Wicker Park Kicks Lab sees when your job broadcasts.</div>
+    <h1>New job nearby</h1>
+    <p class="sub">2.1 mi · ${job?job.asset:"Jordan 1 Retro High — Chicago"} · condition ${job&&job.score?job.score:58}/100</p>
+    <div class="card">
+      <div class="eyebrow">Requested work</div>
+      <p class="sub" style="margin:0">${job?job.services.join(" + "):"Deep Clean"} — six angle photos + AI condition report attached.</p>
+    </div>
+    <div class="card flat">
+      <div class="eyebrow" style="margin-bottom:8px">If you bid ${fmt(total)}</div>
+      <div class="payout-line"><span>Customer pays</span><b>${fmt(total)}</b></div>
+      <div class="payout-line"><span>Platform (25%)</span><b>−${fmt(total*0.25)}</b></div>
+      <div class="payout-line"><span>Your payout</span><b style="color:var(--ok)">${fmt(total*0.75)}</b></div>
+    </div>
+    <label>Your bid</label>
+    <input value="${Math.round(total)}" type="number">
+    <label>Turnaround (days)</label>
+    <input value="3" type="number">
+    <div style="height:18px"></div>
+    <button class="btn primary" onclick="toast('Bid submitted — ranked against 4 others')">Submit bid</button>
+    <div class="footnote">Lose a bid? You get structured feedback on price, rating, distance and speed —<br>so the next one lands.</div>`;
+}
+
+/* ---- boot ---- */
+go("home");
+</script>
+</body>
+</html>
